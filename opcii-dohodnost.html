@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14342b">
+<title>Доходност от опции</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#1b1f1d;--mut:#66706b;--line:#dcd8cf;--acc:#14342b;--pos:#0b7a4b;--neg:#b3261e;--inp:#faf9f6}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1512;--card:#18201c;--ink:#e8ece9;--mut:#8f9b95;--line:#2b3631;--acc:#5fd3a1;--pos:#5fd3a1;--neg:#ff8a80;--inp:#111815}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:560px;margin:0 auto;padding:14px}
+h1{font-size:22px;margin:6px 0 14px;letter-spacing:-.3px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select,button{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:var(--inp);color:var(--ink)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+button{background:var(--acc);color:#fff;border:0;font-weight:600}
+@media (prefers-color-scheme:dark){button{color:#0f1512}}
+button.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border-radius:0;background:transparent;color:var(--mut);border:0}
+.seg button.on{background:var(--acc);color:#fff}
+@media (prefers-color-scheme:dark){.seg button.on{color:#0f1512}}
+.big{font-size:38px;font-weight:700;color:var(--pos);letter-spacing:-1px;line-height:1.1}
+.sub{color:var(--mut);font-size:13px}
+table{width:100%;border-collapse:collapse;margin-top:8px}
+td{padding:7px 0;border-top:1px solid var(--line);font-size:15px}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.err{color:var(--neg);font-size:14px;margin-top:8px}
+.chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:var(--mut)}
+.chk input{width:auto}
+small{color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+<h1>Доходност от опции</h1>
+
+<div class="card">
+  <label>Market Data токен (пази се само на този телефон)</label>
+  <input id="tok" type="password" autocomplete="off" placeholder="Постави токена си">
+  <label>Тикер</label>
+  <div class="row"><input id="sym" value="AAPL" autocapitalize="characters"><button id="bExp" style="flex:0 0 42%">Зареди дати</button></div>
+  <label>Стратегия</label>
+  <div class="seg"><button id="sPut" class="on">Покрит пут (cash-secured)</button><button id="sCall">Покрит кол</button></div>
+  <label>Дата на изтичане</label>
+  <select id="exp"><option>— първо зареди дати —</option></select>
+  <button id="bChain" class="sec" style="margin-top:8px">Зареди верига</button>
+  <label>Страйк</label>
+  <select id="strike"><option>— първо зареди верига —</option></select>
+  <label class="chk"><input type="checkbox" id="otm" checked> Само извън парите (OTM)</label>
+  <div id="err" class="err"></div>
+</div>
+
+<div class="card">
+  <div class="row">
+    <div><label>Цена от</label>
+      <select id="src"><option value="bid">Bid</option><option value="mid" selected>Mid</option><option value="ask">Ask</option><option value="last">Last</option><option value="man">Ръчно</option></select></div>
+    <div><label>Премия / акция</label><input id="prem" type="number" step="0.01" inputmode="decimal"></div>
+  </div>
+  <div class="row">
+    <div><label>Контракти</label><input id="qty" type="number" value="1" min="1" inputmode="numeric"></div>
+    <div><label>Такса / контракт ($)</label><input id="fee" type="number" value="0.65" step="0.01" inputmode="decimal"></div>
+  </div>
+  <div class="row">
+    <div><label>Цена на акцията</label><input id="spot" type="number" step="0.01" inputmode="decimal"></div>
+    <div><label>Страйк</label><input id="k" type="number" step="0.5" inputmode="decimal"></div>
+  </div>
+  <label>Дни до изтичане</label><input id="dte" type="number" inputmode="numeric">
+  <small>Полетата се попълват от веригата, но можеш да ги пишеш и ръчно.</small>
+</div>
+
+<div class="card" id="out"></div>
+<p class="sub">Не е инвестиционен съвет. Данните от безплатния план са със закъснение и 100 заявки/ден — всяко „Зареди дати“ и „Зареди верига“ е по 1 заявка.</p>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+let side='put', chain=[];
+const API='https://api.marketdata.app/v1/';
+const f2=n=>isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
+const pc=n=>isFinite(n)?n.toFixed(2)+'%':'—';
+const store={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+$('tok').value=store.get('md_token');$('sym').value=store.get('md_sym')||'AAPL';
+$('tok').onchange=()=>store.set('md_token',$('tok').value.trim());
+
+async function api(path){
+  const t=$('tok').value.trim(); if(!t) throw new Error('Въведи Market Data токен.');
+  const r=await fetch(API+path+(path.includes('?')?'&':'?')+'token='+encodeURIComponent(t));
+  let j; try{j=await r.json()}catch(e){throw new Error('Невалиден отговор ('+r.status+')')}
+  if(j.s&&j.s!=='ok') throw new Error(j.errmsg||'Няма данни ('+j.s+')');
+  if(!r.ok&&!j.s) throw new Error('Грешка '+r.status);
+  return j;
+}
+const err=m=>$('err').textContent=m||'';
+
+function setSide(s){side=s;$('sPut').classList.toggle('on',s==='put');$('sCall').classList.toggle('on',s==='call');chain=[];$('strike').innerHTML='<option>— първо зареди верига —</option>';calc()}
+$('sPut').onclick=()=>setSide('put');$('sCall').onclick=()=>setSide('call');
+
+$('bExp').onclick=async()=>{
+  err('');const s=$('sym').value.trim().toUpperCase();store.set('md_sym',s);store.set('md_token',$('tok').value.trim());
+  try{const j=await api('options/expirations/'+s+'/');
+    const today=new Date().toISOString().slice(0,10);
+    const ex=j.expirations.filter(d=>d>=today);
+    $('exp').innerHTML=ex.map(d=>`<option value="${d}">${d} (${dte(d)} дни)</option>`).join('');
+    $('dte').value=dte($('exp').value);calc();
+  }catch(e){err(e.message)}
+};
+function dte(d){return Math.max(1,Math.round((Date.parse(d+'T21:00:00Z')-Date.now())/864e5))}
+$('exp').onchange=()=>{$('dte').value=dte($('exp').value);chain=[];$('strike').innerHTML='<option>— зареди верига —</option>';calc()};
+
+$('bChain').onclick=async()=>{
+  err('');const s=$('sym').value.trim().toUpperCase();
+  try{const j=await api(`options/chain/${s}/?expiration=${$('exp').value}&side=${side}`);
+    chain=j.strike.map((k,i)=>({k,bid:j.bid[i],ask:j.ask[i],mid:j.mid[i],last:j.last[i],delta:j.delta?.[i],oi:j.openInterest?.[i],iv:j.iv?.[i],spot:j.underlyingPrice[i],dte:j.dte?.[i]}));
+    fillStrikes();
+  }catch(e){err(e.message)}
+};
+$('otm').onchange=fillStrikes;
+function fillStrikes(){
+  if(!chain.length)return;
+  const spot=chain[0].spot;
+  const rows=chain.filter(r=>!$('otm').checked||(side==='put'?r.k<spot:r.k>spot));
+  $('strike').innerHTML=rows.map(r=>`<option value="${r.k}">${f2(r.k)} · bid ${f2(r.bid)} / ask ${f2(r.ask)}${r.delta!=null?' · Δ '+r.delta.toFixed(2):''}${r.oi!=null?' · OI '+r.oi:''}</option>`).join('');
+  $('spot').value=spot;pick();
+}
+$('strike').onchange=pick;
+function pick(){
+  const r=chain.find(x=>x.k==$('strike').value);if(!r)return;
+  $('k').value=r.k;$('spot').value=r.spot;if(r.dte)$('dte').value=r.dte;
+  if($('src').value!=='man'){const v=r[$('src').value];$('prem').value=v!=null?(+v).toFixed(2):''}
+  calc();
+}
+$('src').onchange=pick;
+$('prem').oninput=()=>{$('src').value='man';calc()};
+['qty','fee','spot','k','dte'].forEach(i=>$(i).oninput=calc);
+
+function calc(){
+  const p=+$('prem').value,n=+$('qty').value||1,fee=+$('fee').value||0,S=+$('spot').value,K=+$('k').value,d=+$('dte').value;
+  if(!(p>0&&K>0&&S>0&&d>0)){$('out').innerHTML='<span class="sub">Избери страйк и дата или попълни полетата, за да видиш резултата.</span>';return}
+  const prem=p*100*n,costs=fee*n*(side==='put'?1:1),net=prem-costs;
+  let cap,yp,be,rows;
+  if(side==='put'){
+    cap=K*100*n;yp=net/cap*100;be=K-p;
+    const dis=(S-be)/S*100;
+    rows=[['Събрана премия',f2(prem)+' $'],['Нетно след такси',f2(net)+' $'],['Блокиран капитал (страйк×100)',f2(cap)+' $'],
+      ['Доходност до изтичане',pc(yp)],['Годишна (прост лихвен %)',pc(yp*365/d)],
+      ['Безубитъчна цена',f2(be)+' $'],['Отстъпка спрямо текущата цена',pc(dis)],['Ако ти се предоставят акциите — цена',f2(be)+' $/акция']];
+  }else{
+    cap=S*100*n;yp=net/cap*100;be=S-p;
+    const called=(net+(K-S)*100*n)/cap*100;
+    rows=[['Събрана премия',f2(prem)+' $'],['Нетно след такси',f2(net)+' $'],['Капитал в акциите (цена×100)',f2(cap)+' $'],
+      ['Доходност от премията',pc(yp)],['Годишна (прост лихвен %)',pc(yp*365/d)],
+      ['Ако акциите бъдат изтеглени (премия + ръст до страйк)',pc(called)],['Годишна при изтегляне',pc(called*365/d)],
+      ['Безубитъчна цена',f2(be)+' $'],['Защита надолу',pc((S-be)/S*100)]];
+  }
+  $('out').innerHTML=`<div class="sub">${side==='put'?'Покрит пут':'Покрит кол'} · ${d} дни</div>
+   <div class="big">${pc(yp*365/d)}</div><div class="sub">годишна доходност (проста) · ${pc(yp)} до изтичане</div>
+   <table>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>`;
+}
+calc();
+</script>
+</body>
+</html>
