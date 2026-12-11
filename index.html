@@ -76,7 +76,7 @@ tr.spot td:first-child{box-shadow:inset 3px 0 var(--acc)}
 </div></section>
 
 <section><h2 id="optTitle">Опция: продаден пут</h2><div class="bd">
-  <label>Дата на изтичане</label><select id="exp"><option value="">— вземи цена и дати —</option></select>
+  <select id="exp" hidden><option value="">— вземи цена и дати —</option></select>
   <label>Избрана опция</label>
   <div id="chosen" style="font-weight:600;margin-bottom:8px">—</div>
   <button class="b sec" id="bChain">Избор от верига (таблица)</button>
@@ -219,9 +219,9 @@ function calc(){
   const prem=p*100*n,net=prem-fee*n;
   let cap,yp,be,kv,called;
   if(side==='put'){cap=K*100*n;yp=net/cap*100;be=K-p;
-    kv=[['Събрана премия',f2(prem)+' $'],['Нетно след такси',f2(net)+' $'],['Блокиран капитал (страйк×100)',f2(cap)+' $'],['Безубитъчна цена',f2(be)+' $'],['Отстъпка спрямо текущата цена',pc((S-be)/S*100)],['Цена на акциите при предоставяне',f2(be)+' $']];
+    kv=[['Събрана премия',f2(prem)+' $'],['Нетно след такси',f2(net)+' $'],['Блокиран капитал (страйк×100)',f2(cap)+' $'],['Рентабилна цена',f2(be)+' $'],['Отстъпка спрямо текущата цена',pc((S-be)/S*100)],['Цена на акциите при предоставяне',f2(be)+' $']];
   }else{cap=S*100*n;yp=net/cap*100;be=S-p;called=(net+(K-S)*100*n)/cap*100;
-    kv=[['Събрана премия',f2(prem)+' $'],['Нетно след такси',f2(net)+' $'],['Капитал в акциите (цена×100)',f2(cap)+' $'],['Безубитъчна цена',f2(be)+' $'],['Защита надолу',pc((S-be)/S*100)],['Макс. печалба (при изтегляне)',f2(net+(K-S)*100*n)+' $']];
+    kv=[['Събрана премия',f2(prem)+' $'],['Нетно след такси',f2(net)+' $'],['Капитал в акциите (цена×100)',f2(cap)+' $'],['Рентабилна цена',f2(be)+' $'],['Защита надолу',pc((S-be)/S*100)],['Макс. печалба (при изтегляне)',f2(net+(K-S)*100*n)+' $']];
   }
   const ann=yp*365/d;
   $('sum').innerHTML=`<div><small>До изтичане (${d} дни)</small><b>${pc(yp)}</b></div><div><small>Годишна (проста)</small><b>${pc(ann)}</b></div>`+
