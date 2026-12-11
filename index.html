@@ -225,7 +225,8 @@ function calc(){
     kv=[['Събрана премия',f2(prem)+' $'],['Нетно след такси',f2(net)+' $'],['Капитал в акциите',f2(cap)+' $'],['Рентабилна цена',f2(be)+' $'],['Макс. печалба',f2(net)+' $']];
   }
   const ann=yp*365/d;
-  $('sum').innerHTML=`<div><small>До изтичане (${d} дни)</small><b>${pc(yp)}</b></div><div><small>Годишна (проста)</small><b>${pc(ann)}</b></div>`;
+  const Bp=K-p,pop=N((Math.log(S/Bp)+(r-v*v/2)*(d/365))/(v*Math.sqrt(d/365)))*100;
+  $('sum').innerHTML=`<div><small>До изтичане (${d} дни)</small><b>${pc(yp)}</b></div><div><small>Годишна (проста)</small><b>${pc(ann)}</b></div><div style="grid-column:1/-1"><small>Вероятност за печалба (при изтичане)</small><b>${pc(pop)}</b></div>`;
   $('kv').innerHTML=kv.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('');
 
   // P/L function: price S1, remaining days
