@@ -219,9 +219,9 @@ function calc(){
   const v=(+$('iv').value||30)/100,r=(+$('rate').value||0)/100;
   const prem=p*100*n,net=prem-fee*n;
   let cap,yp,be,kv;
-  if(side==='put'){cap=K*100*n;yp=net/cap*100;be=K-p;
+  if(side==='put'){cap=K*100*n;yp=net/cap*100;be=K+p;
     kv=[['Събрана премия',f2(prem)+' $'],['Нетно след такси',f2(net)+' $'],['Блокиран капитал',f2(cap)+' $'],['Рентабилна цена',f2(be)+' $'],['Отстъпка спрямо текущата цена',pc((S-be)/S*100)],['Цена на акциите при предоставяне',f2(be)+' $']];
-  }else{cap=K*100*n;yp=net/cap*100;be=K-p;
+  }else{cap=K*100*n;yp=net/cap*100;be=K+p;
     kv=[['Събрана премия',f2(prem)+' $'],['Нетно след такси',f2(net)+' $'],['Капитал в акциите',f2(cap)+' $'],['Рентабилна цена',f2(be)+' $'],['Макс. печалба',f2(net)+' $']];
   }
   const ann=yp*365/d;
