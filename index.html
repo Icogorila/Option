@@ -41,6 +41,22 @@ tr.spot td:first-child{box-shadow:inset 3px 0 var(--acc)}
 .kv td:first-child{position:static;background:none;font-weight:400;text-align:left}
 .kv td:last-child{text-align:right;font-weight:600}
 .note{font-size:12px;color:var(--mut);padding:0 4px 16px}
+#modal{position:fixed;inset:0;background:var(--bg);z-index:10;display:flex;flex-direction:column}
+#modal[hidden]{display:none}
+.mh{background:var(--bar);color:#fff;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+.mh button{background:none;border:0;color:#fff;font-size:22px;width:auto;padding:0 4px}
+#chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 4px}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:5px 10px;font:inherit;font-size:13px}
+.chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#mtab{flex:1;overflow:auto;padding:0 0 env(safe-area-inset-bottom)}
+#mtab table{font-size:14px}
+#mtab th{position:sticky;top:0;z-index:2;text-align:center}
+#mtab td{text-align:right;border:1px solid var(--line);background:var(--card)}
+#mtab td.itm{background:var(--head)}
+#mtab td.pk{color:var(--acc);font-weight:600;text-decoration:underline;cursor:pointer}
+#mtab td.kk{text-align:center;font-weight:700;background:var(--head)}
+#mtab tr.atm td.kk{box-shadow:inset 0 0 0 2px var(--acc)}
+#mtab td:first-child{position:static;text-align:right;font-weight:inherit}
 </style>
 </head>
 <body>
@@ -59,9 +75,9 @@ tr.spot td:first-child{box-shadow:inset 3px 0 var(--acc)}
 
 <section><h2 id="optTitle">Опция: продаден пут</h2><div class="bd">
   <label>Дата на изтичане</label><select id="exp"><option value="">— вземи цена и дати —</option></select>
-  <button class="b sec" id="bChain" style="margin-top:8px">Избор от верига</button>
-  <label>Страйк</label><select id="strike"><option value="">— зареди верига —</option></select>
-  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="otm" checked style="width:auto"> Само извън парите (OTM)</label>
+  <label>Избрана опция</label>
+  <div id="chosen" style="font-weight:600;margin-bottom:8px">—</div>
+  <button class="b sec" id="bChain">Избор от верига (таблица)</button>
   <div class="row">
     <div><label>Цена от</label><select id="src"><option value="bid">Bid</option><option value="mid" selected>Mid</option><option value="ask">Ask</option><option value="last">Last</option><option value="man">Ръчно</option></select></div>
     <div><label>Цена на опцията</label><input id="prem" type="number" step="0.01" inputmode="decimal"></div>
@@ -93,9 +109,15 @@ tr.spot td:first-child{box-shadow:inset 3px 0 var(--acc)}
   <div class="wrap"><table id="grid"></table></div>
   <div class="bd"><svg id="chart" viewBox="0 0 320 170" width="100%" role="img" aria-label="Графика на печалбата"></svg></div>
 </section>
-<p class="note">Теоретични стойности преди изтичане (Black-Scholes с въведеното IV). Не е инвестиционен съвет. Безплатният план на Market Data: ~100 заявки/ден — „Вземи цена и дати“ са 2 заявки, „Избор от верига“ е 1.</p>
+<p class="note">Теоретични стойности преди изтичане (Black-Scholes с въведеното IV). Не е инвестиционен съвет. Безплатният план на Market Data: ~100 заявки/ден — „Вземи цена и дати“ са 2 заявки, всяка дата в таблицата на веригата е 1 заявка (запомня се, докато не затвориш приложението).</p>
 </main>
 
+<div id="modal" hidden>
+  <div class="mh"><b>Избери опция</b><button id="mx" aria-label="Затвори">✕</button></div>
+  <div id="chips"></div>
+  <p class="note" id="mnote" style="padding:4px 12px"></p>
+  <div id="mtab"></div>
+</div>
 <script>
 const $=id=>document.getElementById(id);
 let side='put',chain=[];
@@ -116,7 +138,7 @@ async function api(path){
   return j;
 }
 function setSide(s){side=s;$('sPut').classList.toggle('on',s==='put');$('sCall').classList.toggle('on',s==='call');
-  $('optTitle').textContent='Опция: продаден '+(s==='put'?'пут':'кол');chain=[];$('strike').innerHTML='<option value="">— зареди верига —</option>';calc()}
+  $('optTitle').textContent='Опция: продаден '+(s==='put'?'пут':'кол');sel=null;$('chosen').textContent='—';calc()}
 $('sPut').onclick=()=>setSide('put');$('sCall').onclick=()=>setSide('call');
 
 const dteOf=d=>Math.max(1,Math.round((Date.parse(d+'T21:00:00Z')-Date.now())/864e5));
@@ -130,29 +152,48 @@ $('bGet').onclick=async()=>{
     $('dte').value=dteOf($('exp').value);calc();
   }catch(e){err(e.message)}
 };
-$('exp').onchange=()=>{$('dte').value=dteOf($('exp').value);chain=[];$('strike').innerHTML='<option value="">— зареди верига —</option>';calc()};
-$('bChain').onclick=async()=>{
-  err('');if(!$('exp').value){err('Първо вземи цена и дати.');return}
-  try{const s=$('sym').value.trim().toUpperCase();
-    const j=await api(`options/chain/${s}/?expiration=${$('exp').value}&side=${side}`);
-    chain=j.strike.map((k,i)=>({k,bid:j.bid[i],ask:j.ask[i],mid:j.mid[i],last:j.last[i],delta:j.delta?.[i],oi:j.openInterest?.[i],iv:j.iv?.[i],spot:j.underlyingPrice[i],dte:j.dte?.[i]}));
-    fill();
-  }catch(e){err(e.message)}
-};
-$('otm').onchange=fill;
-function fill(){
-  if(!chain.length)return;const sp=chain[0].spot;
-  const rows=chain.filter(r=>!$('otm').checked||(side==='put'?r.k<sp:r.k>sp));
-  $('strike').innerHTML=rows.map(r=>`<option value="${r.k}">${f2(r.k)} · ${f2(r.bid)}/${f2(r.ask)}${r.delta!=null?' · Δ'+r.delta.toFixed(2):''}${r.oi!=null?' · OI '+r.oi:''}</option>`).join('');
-  $('spot').value=sp;pick();
+let sel=null;const cache={};
+const key=()=>$('sym').value.trim().toUpperCase()+$('exp').value;
+$('exp').onchange=()=>{$('dte').value=dteOf($('exp').value);sel=null;$('chosen').textContent='—';calc()};
+async function loadChain(){
+  const k=key();if(cache[k])return cache[k];
+  const j=await api(`options/chain/${$('sym').value.trim().toUpperCase()}/?expiration=${$('exp').value}`);
+  const m={};
+  j.strike.forEach((k2,i)=>{const o=m[k2]=m[k2]||{k:k2};
+    const r={bid:j.bid[i],ask:j.ask[i],mid:j.mid[i],last:j.last[i],delta:j.delta?.[i],iv:j.iv?.[i],oi:j.openInterest?.[i],dte:j.dte?.[i],spot:j.underlyingPrice[i]};
+    o[j.side[i]]=r;o.spot=r.spot});
+  return cache[k]=Object.values(m).sort((a,b)=>a.k-b.k);
 }
-$('strike').onchange=pick;$('src').onchange=pick;
-function pick(){
-  const r=chain.find(x=>x.k==$('strike').value);if(!r)return;
-  $('k').value=r.k;if(r.dte)$('dte').value=r.dte;if(r.iv)$('iv').value=(r.iv*100).toFixed(1);
-  if($('src').value!=='man'){const v=r[$('src').value];$('prem').value=v!=null?(+v).toFixed(2):''}
-  calc();
+function chips(){$('chips').innerHTML=[...$('exp').options].filter(o=>o.value).map(o=>{const v=o.value;
+  return `<button class="chip${v===$('exp').value?' on':''}" data-e="${v}">${v.slice(8)}.${v.slice(5,7)}.${v.slice(2,4)}</button>`}).join('')}
+$('chips').onclick=e=>{const b=e.target.closest('[data-e]');if(b){$('exp').value=b.dataset.e;$('exp').onchange();render()}};
+async function render(){
+  err('');chips();$('mtab').innerHTML='<p class="note" style="padding:12px">Зареждане…</p>';
+  try{
+    const rows=await loadChain(),S=rows[0].spot;
+    $('mnote').textContent=`Акция: ${f2(S)} $ · ${dteOf($('exp').value)} дни · цените са със закъснение. Докосни цена, за да избереш.`;
+    const cell=(o,t,x)=>{const r=o[t],v=r?r[x]:null,itm=t==='call'?o.k<S:o.k>S;
+      return `<td class="${v!=null?'pk':''}${itm?' itm':''}"${v!=null?` data-k="${o.k}" data-t="${t}" data-x="${x}"`:''}>${v!=null?f2(v):'-'}</td>`};
+    const ai=rows.findIndex(o=>o.k>=S);
+    $('mtab').innerHTML='<table><tr><th colspan="3">Колове</th><th>Страйк</th><th colspan="3">Пътове</th></tr><tr><th>Bid</th><th>Mid</th><th>Ask</th><th></th><th>Bid</th><th>Mid</th><th>Ask</th></tr>'+
+      rows.map((o,i)=>`<tr${i===ai?' class="atm" id="atm"':''}>${['bid','mid','ask'].map(x=>cell(o,'call',x)).join('')}<td class="kk">${f2(o.k)}</td>${['bid','mid','ask'].map(x=>cell(o,'put',x)).join('')}</tr>`).join('')+'</table>';
+    const at=$('atm');if(at)at.scrollIntoView({block:'center'});
+  }catch(e){$('mtab').innerHTML=`<p class="err" style="padding:12px">${e.message}</p>`}
 }
+$('mtab').onclick=e=>{const td=e.target.closest('[data-k]');if(td)choose(+td.dataset.k,td.dataset.t,td.dataset.x)};
+function choose(k,t,x){
+  const o=cache[key()].find(r=>r.k===k),r=o[t];
+  if(t!==side)setSide(t);
+  sel={k,t,x,r};
+  $('src').value=x;$('k').value=k;$('spot').value=o.spot;$('dte').value=r.dte||dteOf($('exp').value);
+  if(r.iv)$('iv').value=(r.iv*100).toFixed(1);
+  $('prem').value=(+r[x]).toFixed(2);
+  $('chosen').textContent=`${$('exp').value} · ${f2(k)} $ ${t==='put'?'пут':'кол'}`;
+  $('modal').hidden=true;calc();$('res').scrollIntoView({behavior:'smooth'});
+}
+$('bChain').onclick=()=>{if(!$('exp').value){err('Първо вземи цена и дати.');return}$('modal').hidden=false;render()};
+$('mx').onclick=()=>$('modal').hidden=true;
+$('src').onchange=()=>{if(sel&&$('src').value!=='man'){const v=sel.r[$('src').value];if(v!=null)$('prem').value=(+v).toFixed(2)}calc()};
 $('prem').oninput=()=>{$('src').value='man';calc()};
 ['qty','fee','spot','k','dte','iv','rate','mode','rng'].forEach(i=>$(i).oninput=calc);
 $('bCalc').onclick=()=>{calc();$('res').scrollIntoView({behavior:'smooth'})};
