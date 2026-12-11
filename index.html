@@ -37,9 +37,10 @@ th{background:var(--head);font-weight:600}
 td:first-child,th:first-child{position:sticky;left:0;background:var(--head);font-weight:600;text-align:left}
 tr.spot td:first-child{box-shadow:inset 3px 0 var(--acc)}
 .det{width:100%;display:block}
-.kv{width:100%}.kv td{border:0;border-top:1px solid var(--line);font-size:14px;padding:7px 12px}
+.kv{width:100%}.kv{table-layout:auto;max-width:100%}
+.kv td{border:0;border-top:1px solid var(--line);font-size:14px;padding:7px 12px;white-space:normal;word-break:break-word}
 .kv td:first-child{position:static;background:none;font-weight:400;text-align:left}
-.kv td:last-child{text-align:right;font-weight:600}
+.kv td:last-child{text-align:right;font-weight:600;white-space:nowrap;width:1%}
 .note{font-size:12px;color:var(--mut);padding:0 4px 16px}
 #modal{position:fixed;inset:0;background:var(--bg);z-index:10;display:flex;flex-direction:column}
 #modal[hidden]{display:none}
@@ -219,9 +220,9 @@ function calc(){
   const prem=p*100*n,net=prem-fee*n;
   let cap,yp,be,kv;
   if(side==='put'){cap=K*100*n;yp=net/cap*100;be=K-p;
-    kv=[['Събрана премия',f2(prem)+' $'],['Нетно след такси',f2(net)+' $'],['Блокиран капитал (страйк×100)',f2(cap)+' $'],['Рентабилна цена',f2(be)+' $'],['Отстъпка спрямо текущата цена',pc((S-be)/S*100)],['Цена на акциите при предоставяне',f2(be)+' $']];
+    kv=[['Събрана премия',f2(prem)+' $'],['Нетно след такси',f2(net)+' $'],['Блокиран капитал',f2(cap)+' $'],['Рентабилна цена',f2(be)+' $'],['Отстъпка спрямо текущата цена',pc((S-be)/S*100)],['Цена на акциите при предоставяне',f2(be)+' $']];
   }else{cap=K*100*n;yp=net/cap*100;be=K-p;
-    kv=[['Събрана премия',f2(prem)+' $'],['Нетно след такси',f2(net)+' $'],['Капитал в акциите (страйк×100)',f2(cap)+' $'],['Рентабилна цена',f2(be)+' $'],['Макс. печалба',f2(net)+' $']];
+    kv=[['Събрана премия',f2(prem)+' $'],['Нетно след такси',f2(net)+' $'],['Капитал в акциите',f2(cap)+' $'],['Рентабилна цена',f2(be)+' $'],['Макс. печалба',f2(net)+' $']];
   }
   const ann=yp*365/d;
   $('sum').innerHTML=`<div><small>До изтичане (${d} дни)</small><b>${pc(yp)}</b></div><div><small>Годишна (проста)</small><b>${pc(ann)}</b></div>`;
