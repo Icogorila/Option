@@ -217,20 +217,19 @@ function calc(){
   $('res').style.display=$('tbl').style.display=ok?'block':'none';if(!ok)return;
   const v=(+$('iv').value||30)/100,r=(+$('rate').value||0)/100;
   const prem=p*100*n,net=prem-fee*n;
-  let cap,yp,be,kv,called;
+  let cap,yp,be,kv;
   if(side==='put'){cap=K*100*n;yp=net/cap*100;be=K-p;
     kv=[['Събрана премия',f2(prem)+' $'],['Нетно след такси',f2(net)+' $'],['Блокиран капитал (страйк×100)',f2(cap)+' $'],['Рентабилна цена',f2(be)+' $'],['Отстъпка спрямо текущата цена',pc((S-be)/S*100)],['Цена на акциите при предоставяне',f2(be)+' $']];
-  }else{cap=S*100*n;yp=net/cap*100;be=S-p;called=(net+(K-S)*100*n)/cap*100;
-    kv=[['Събрана премия',f2(prem)+' $'],['Нетно след такси',f2(net)+' $'],['Капитал в акциите (цена×100)',f2(cap)+' $'],['Рентабилна цена',f2(be)+' $'],['Защита надолу',pc((S-be)/S*100)],['Макс. печалба (при изтегляне)',f2(net+(K-S)*100*n)+' $']];
+  }else{cap=K*100*n;yp=net/cap*100;be=K-p;
+    kv=[['Събрана премия',f2(prem)+' $'],['Нетно след такси',f2(net)+' $'],['Капитал в акциите (страйк×100)',f2(cap)+' $'],['Рентабилна цена',f2(be)+' $'],['Макс. печалба',f2(net)+' $']];
   }
   const ann=yp*365/d;
-  $('sum').innerHTML=`<div><small>До изтичане (${d} дни)</small><b>${pc(yp)}</b></div><div><small>Годишна (проста)</small><b>${pc(ann)}</b></div>`+
-    (side==='call'?`<div><small>При изтегляне</small><b>${pc(called)}</b></div><div><small>Годишна при изтегляне</small><b>${pc(called*365/d)}</b></div>`:'');
+  $('sum').innerHTML=`<div><small>До изтичане (${d} дни)</small><b>${pc(yp)}</b></div><div><small>Годишна (проста)</small><b>${pc(ann)}</b></div>`;
   $('kv').innerHTML=kv.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('');
 
   // P/L function: price S1, remaining days
   const pnl=(S1,rem)=>{const opt=bs(side,S1,K,rem/365,r,v);
-    const per=(side==='put'?p-opt:(S1-S)+p-opt);return per*100*n-fee*n};
+    const per=(side==='put'?p-opt:(S1-K)+p-opt);return per*100*n-fee*n};
   const R=(+$('rng').value||15)/100,rows=13,prices=[];
   for(let i=0;i<rows;i++)prices.push(S*(1+R-2*R*i/(rows-1)));
   const es=[...new Set([0,Math.round(d/4),Math.round(d/2),Math.round(3*d/4),d])];
