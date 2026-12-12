@@ -57,7 +57,8 @@ tr.spot td:first-child{box-shadow:inset 3px 0 var(--acc)}
 #mtab td{text-align:right;border:1px solid var(--line);background:var(--card)}
 #mtab td.itm{background:var(--head)}
 #mtab td.pk{color:var(--acc);font-weight:600;text-decoration:underline;cursor:pointer}
-#mtab td.kk{text-align:center;font-weight:700;background:var(--head)}
+#mtab td.kk{text-align:center;font-weight:700;background:var(--head);line-height:1.15}
+#mtab td.kk small,#mtab th small{font-weight:400;color:var(--mut);font-size:11px}
 #mtab tr.atm td.kk{box-shadow:inset 0 0 0 2px var(--acc)}
 #mtab td:first-child{position:static;text-align:right;font-weight:inherit}
 </style>
@@ -178,9 +179,11 @@ async function render(){
     const cell=(o,t,x)=>{const r=o[t],v=r?r[x]:null,itm=t==='call'?o.k<S:o.k>S;
       return `<td class="${v!=null?'pk':''}${itm?' itm':''}"${v!=null?` data-k="${o.k}" data-t="${t}" data-x="${x}"`:''}>${v!=null?f2(v):'-'}</td>`};
     const dl=(o,t,S)=>{const d=o[t]?.delta,itm=t==='call'?o.k<S:o.k>S;return `<td class="dl${itm?' itm':''}">${d!=null?d.toFixed(2):'-'}</td>`};
+    const ivOf=o=>{const a=[o.call?.iv,o.put?.iv].filter(x=>x!=null&&x>0);return a.length?a.reduce((x,y)=>x+y)/a.length*100:null};
     const ai=rows.findIndex(o=>o.k>=S);
-    $('mtab').innerHTML='<table><tr><th colspan="4">Колове</th><th>Страйк</th><th colspan="4">Пътове</th></tr><tr><th>Bid</th><th>Mid</th><th>Ask</th><th>Δ</th><th></th><th>Δ</th><th>Bid</th><th>Mid</th><th>Ask</th></tr>'+
-      rows.map((o,i)=>`<tr${i===ai?' class="atm" id="atm"':''}>${['bid','mid','ask'].map(x=>cell(o,'call',x)).join('')}${dl(o,'call',S)}<td class="kk">${f2(o.k)}</td>${dl(o,'put',S)}${['bid','mid','ask'].map(x=>cell(o,'put',x)).join('')}</tr>`).join('')+'</table>';
+    const atmIv=ivOf(rows[Math.max(0,ai)]);
+    $('mtab').innerHTML='<table><tr><th colspan="4">Колове</th><th>Страйк'+(atmIv!=null?'<br><small>IV: '+atmIv.toFixed(1)+'%</small>':'')+'</th><th colspan="4">Пътове</th></tr><tr><th>Bid</th><th>Mid</th><th>Ask</th><th>Δ</th><th></th><th>Δ</th><th>Bid</th><th>Mid</th><th>Ask</th></tr>'+
+      rows.map((o,i)=>`<tr${i===ai?' class="atm" id="atm"':''}>${['bid','mid','ask'].map(x=>cell(o,'call',x)).join('')}${dl(o,'call',S)}<td class="kk">${f2(o.k)}${ivOf(o)!=null?`<br><small>${ivOf(o).toFixed(1)}%</small>`:''}</td>${dl(o,'put',S)}${['bid','mid','ask'].map(x=>cell(o,'put',x)).join('')}</tr>`).join('')+'</table>';
     const at=$('atm');if(at)at.scrollIntoView({block:'center'});
   }catch(e){$('mtab').innerHTML=`<p class="err" style="padding:12px">${e.message}</p>`}
 }
