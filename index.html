@@ -64,8 +64,7 @@ tr.spot td:first-child{box-shadow:inset 3px 0 var(--acc)}
 </style>
 </head>
 <body>
-<header><b>Калкулатор за опции</b>
- <div class="tabs"><button id="sPut" class="on">Покрит пут</button><button id="sCall">Покрит кол</button></div></header>
+<header style="padding-bottom:10px"><b>Калкулатор за опции</b></header>
 <main>
 
 <section><h2>Акция</h2><div class="bd">
@@ -91,6 +90,7 @@ tr.spot td:first-child{box-shadow:inset 3px 0 var(--acc)}
     <div><label>Обща премия</label><input id="tot" readonly></div>
   </div>
   <details><summary>Ръчни настройки</summary>
+    <label>Вид (ако не избираш от веригата)</label><select id="sideSel"><option value="put">Продаден пут</option><option value="call">Продаден кол</option></select>
     <div class="row"><div><label>Страйк ($)</label><input id="k" type="number" step="0.5" inputmode="decimal"></div>
     <div><label>Дни до изтичане</label><input id="dte" type="number" inputmode="numeric"></div></div>
     <div class="row"><div><label>IV (%)</label><input id="iv" type="number" step="0.1" inputmode="decimal" value="30"></div>
@@ -141,9 +141,9 @@ async function api(path){
   if(!r.ok&&!j.s) throw new Error('Грешка '+r.status);
   return j;
 }
-function setSide(s){side=s;$('sPut').classList.toggle('on',s==='put');$('sCall').classList.toggle('on',s==='call');
+function setSide(s){side=s;$('sideSel').value=s;
   $('optTitle').textContent='Опция: продаден '+(s==='put'?'пут':'кол');sel=null;$('chosen').textContent='—';calc()}
-$('sPut').onclick=()=>setSide('put');$('sCall').onclick=()=>setSide('call');
+$('sideSel').onchange=()=>setSide($('sideSel').value);
 
 const dteOf=d=>Math.max(1,Math.round((Date.parse(d+'T21:00:00Z')-Date.now())/864e5));
 $('bGet').onclick=async()=>{
@@ -225,7 +225,7 @@ function calc(){
   const v=(+$('iv').value||30)/100,r=(+$('rate').value||0)/100;
   const prem=p*100*n,net=prem-fee*n;
   let cap,yp,be,kv;
-  if(side==='put'){cap=K*100*n;yp=net/cap*100;be=K+p;
+  if(side==='put'){cap=K*100*n;yp=net/cap*100;be=K-p;
     kv=[['Събрана премия',f2(prem)+' $'],['Нетно след такси',f2(net)+' $'],['Блокиран капитал',f2(cap)+' $'],['Рентабилна цена',f2(be)+' $'],['Отстъпка спрямо текущата цена',pc((S-be)/S*100)],['Цена на акциите при предоставяне',f2(be)+' $']];
   }else{cap=K*100*n;yp=net/cap*100;be=K+p;
     kv=[['Събрана премия',f2(prem)+' $'],['Нетно след такси',f2(net)+' $'],['Капитал в акциите',f2(cap)+' $'],['Рентабилна цена',f2(be)+' $'],['Макс. печалба',f2(net)+' $']];
